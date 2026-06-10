@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生成邀请码</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="session.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        neutral: '#F2F3F5',
+                        'neutral-dark': '#4E5969',
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary/50 focus:border-primary transition duration-200;
+            }
+            .btn-hover {
+                @apply hover:shadow-lg transform hover:-translate-y-0.5 transition duration-200;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-neutral to-white min-h-screen font-inter flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+        <div class="bg-white rounded-2xl p-8 relative overflow-hidden">
+            <!-- 装饰元素 -->
+            <div class="absolute -top-16 -right-16 w-32 h-32 bg-primary/10 rounded-full"></div>
+            <div class="absolute -bottom-20 -left-20 w-40 h-40 bg-secondary/10 rounded-full"></div>
+
+            <div class="relative">
+                <div class="text-center mb-8">
+                    <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-gray-800 mb-2">生成邀请码</h1>
+                    <p class="text-neutral-dark">输入访问令牌以生成邀请码</p>
+                </div>
+
+                <div class="space-y-5">
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                            <i class="fa fa-key"></i>
+                        </span>
+                        <input type="text" id="access_token" placeholder="访问令牌" 
+                               class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700 read-only-input" readonly>
+                    </div>
+
+                    <button type="button" id="generate-btn" 
+                            class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-4 rounded-lg btn-hover">
+                        <i class="fa fa-plus mr-2"></i>生成邀请码
+                    </button>
+
+                    <div id="result-container" class="hidden">
+                        <div id="result-message" class="text-center text-sm mb-3"></div>
+                        <button type="button" id="copy-btn" 
+                                class="w-full bg-secondary hover:bg-secondary/90 text-white font-medium py-2 px-4 rounded-lg btn-hover hidden">
+                            <i class="fa fa-copy mr-2"></i>复制邀请码
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 页面加载完成后自动填充会话信息
+        document.addEventListener('DOMContentLoaded', function() {
+            const session = SessionManager.getSession();
+            const tokenInput = document.getElementById('access_token');
+
+            // 检查是否已登录
+            if (!session) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // 填充并锁定 Access Token 输入框
+            tokenInput.value = session.accessToken;
+        });
+
+        document.getElementById('generate-btn').addEventListener('click', function() {
+            const resultContainer = document.getElementById('result-container');
+            const messageEl = document.getElementById('result-message');
+            const copyBtn = document.getElementById('copy-btn');
+
+            // 显示加载状态
+            showMessage('正在生成...', 'loading', messageEl);
+            resultContainer.classList.remove('hidden');
+
+            // 发送请求
+            HttpClient.postWithSession('api/generate_icid.php')
+               .then(data => {
+                    if (data.status === 'success') {
+                        // 保存邀请码
+                        copyBtn.dataset.icid = data.icid;
+                        
+                        // 显示成功消息和复制按钮
+                        showMessage(`邀请码生成成功: <span class="font-semibold">${data.icid}</span>`, 'success', messageEl);
+                        copyBtn.classList.remove('hidden');
+                    } else {
+                        showMessage(data.message, 'error', messageEl);
+                        copyBtn.classList.add('hidden');
+                    }
+                })
+               .catch(error => {
+                    showMessage('请求出错: ' + error.message, 'error', messageEl);
+                    copyBtn.classList.add('hidden');
+                });
+        });
+
+        document.getElementById('copy-btn').addEventListener('click', function() {
+            const icid = this.dataset.icid;
+            const messageEl = document.getElementById('result-message');
+            
+            if (icid) {
+                // 复制到剪贴板
+                navigator.clipboard.writeText(icid)
+                   .then(() => {
+                        showMessage('邀请码已复制到剪贴板！', 'success', messageEl);
+                        // 隐藏复制按钮
+                        setTimeout(() => {
+                            this.classList.add('hidden');
+                        }, 2000);
+                    })
+                   .catch(err => {
+                        showMessage('复制失败，请手动复制', 'error', messageEl);
+                        console.error('复制失败: ', err);
+                    });
+            }
+        });
+
+        function showMessage(message, type, element) {
+            element.innerHTML = message;
+            element.classList.remove('text-green-500', 'text-red-500', 'text-gray-500', 'bg-green-50', 'bg-red-50', 'p-3', 'rounded-lg');
+
+            if (type === 'success') {
+                element.classList.add('text-green-500', 'bg-green-50', 'p-3', 'rounded-lg');
+            } else if (type === 'error') {
+                element.classList.add('text-red-500', 'bg-red-50', 'p-3', 'rounded-lg');
+            } else if (type === 'loading') {
+                element.classList.add('text-gray-500');
+            }
+
+            element.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>    

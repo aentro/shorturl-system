@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短链接管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="session.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        neutral: '#F2F3F5',
+                        'neutral-dark': '#4E5969',
+                        success: '#52C41A',
+                        danger: '#FF4D4F',
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary/50 focus:border-primary transition duration-200;
+            }
+            .btn-hover {
+                @apply hover:shadow-lg transform hover:-translate-y-0.5 transition duration-200;
+            }
+            .table-shadow {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-neutral to-white min-h-screen font-inter flex flex-col p-4">
+    <!-- 顶部导航 -->
+    <header class="w-full max-w-7xl mx-auto mb-6 px-4">
+        <div class="flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-link text-primary text-2xl"></i>
+                <h1 class="text-xl font-bold text-gray-800">短链接管理系统</h1>
+            </div>
+            <nav class="hidden md:flex space-x-6">
+                <a href="index.html" class="text-neutral-dark hover:text-primary transition-colors">首页</a>
+                <a href="generate.html" class="text-neutral-dark hover:text-primary transition-colors">生成短链接</a>
+                <a href="list_shortlinks.html" class="text-primary font-medium border-b-2 border-primary pb-1">短链接列表</a>
+                <a href="generate_icid.html" class="text-neutral-dark hover:text-primary transition-colors">邀请码管理</a>
+            </nav>
+            <button class="md:hidden text-gray-600 focus:outline-none">
+                <i class="fa fa-bars text-xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主要内容 -->
+    <main class="w-full max-w-7xl mx-auto flex-grow">
+        <div class="bg-white rounded-2xl p-6 md:p-8 relative overflow-hidden">
+            <!-- 装饰元素 -->
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 rounded-full"></div>
+            <div class="absolute -bottom-32 -left-32 w-64 h-64 bg-secondary/5 rounded-full"></div>
+
+            <div class="relative">
+                <div class="flex flex-col md:flex-row md:items-center justify-between mb-8">
+                    <div>
+                        <h2 class="text-[clamp(1.3rem,2.5vw,1.8rem)] font-bold text-gray-800 mb-2">短链接列表</h2>
+                        <p class="text-neutral-dark">管理和查看所有短链接</p>
+                    </div>
+                    <div class="mt-4 md:mt-0 flex flex-col sm:flex-row gap-3">
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-search"></i>
+                            </span>
+                            <input type="text" id="search-input" placeholder="搜索短链接..." 
+                                   class="pl-10 pr-4 py-2 rounded-lg border border-gray-200 input-focus outline-none text-gray-700 w-full sm:w-64">
+                        </div>
+                        <button id="refresh-btn" class="bg-white border border-gray-200 text-neutral-dark hover:bg-gray-50 py-2 px-4 rounded-lg btn-hover flex items-center justify-center">
+                            <i class="fa fa-refresh mr-2"></i>刷新
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 表格 -->
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white rounded-xl table-shadow">
+                        <thead>
+                            <tr class="bg-gray-50 text-left">
+                                <th class="py-4 px-6 text-sm font-semibold text-gray-600 rounded-tl-xl">短链接</th>
+                                <th class="py-4 px-6 text-sm font-semibold text-gray-600">原链接</th>
+                                <th class="py-4 px-6 text-sm font-semibold text-gray-600">创建时间</th>
+                                <th class="py-4 px-6 text-sm font-semibold text-gray-600">点击数</th>
+                                <th class="py-4 px-6 text-sm font-semibold text-gray-600 rounded-tr-xl">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="links-table-body" class="divide-y divide-gray-100">
+                            <!-- 短链接数据将通过 JavaScript 动态填充 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 分页 -->
+                <div class="flex flex-col md:flex-row justify-between items-center mt-6">
+                    <div class="text-sm text-neutral-dark mb-4 md:mb-0">
+                        显示 <span id="start-item">1</span>-<span id="end-item">0</span> 条，共 <span id="total-items">0</span> 条
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="prev-page" class="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 text-neutral-dark hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed btn-hover" disabled>
+                            <i class="fa fa-chevron-left"></i>
+                        </button>
+                        <div id="pagination-numbers" class="flex space-x-1">
+                            <!-- 页码将通过 JavaScript 动态填充 -->
+                        </div>
+                        <button id="next-page" class="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 text-neutral-dark hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed btn-hover" disabled>
+                            <i class="fa fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 加载状态 -->
+                <div id="loading" class="hidden absolute inset-0 bg-white/80 flex items-center justify-center rounded-xl">
+                    <div class="flex flex-col items-center">
+                        <div class="w-12 h-12 border-4 border-primary/30 border-t-primary rounded-full animate-spin mb-4"></div>
+                        <p class="text-neutral-dark">加载中...</p>
+                    </div>
+                </div>
+
+                <!-- 空状态 -->
+                <div id="empty-state" class="hidden py-16 text-center">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
+                        <i class="fa fa-link text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-800 mb-2">暂无短链接</h3>
+                    <p class="text-neutral-dark mb-6">点击下方按钮生成你的第一个短链接</p>
+                    <a href="generate.html" class="inline-flex items-center bg-primary hover:bg-primary/90 text-white font-medium py-2 px-6 rounded-lg btn-hover">
+                        <i class="fa fa-plus mr-2"></i>生成短链接
+                    </a>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="w-full max-w-7xl mx-auto mt-8 text-center text-sm text-neutral-dark pb-4">
+        <p>© 2025 短链接管理系统 | 使用 <i class="fa fa-heart text-danger"></i> 开发</p>
+    </footer>
+
+    <!-- 复制成功提示 -->
+    <div id="copy-toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg opacity-0 transition-opacity duration-300 flex items-center">
+        <i class="fa fa-check-circle text-success mr-2"></i>
+        <span>已复制到剪贴板</span>
+    </div>
+
+    <!-- 操作结果提示 -->
+    <div id="action-toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg opacity-0 transition-opacity duration-300 flex items-center">
+        <i class="fa fa-info-circle mr-2"></i>
+        <span id="action-message">操作成功</span>
+    </div>
+
+    <script>
+        // 应用配置
+        const config = {
+            apiBaseUrl: '', // API基础URL，可根据需要修改
+            shortDomain: 'https://s.example.com', // 短链接域名
+        };
+
+        // 当前状态
+        const state = {
+            currentPage: 1,
+            pageSize: 10,
+            totalPages: 0,
+            linksData: [],
+            isLoading: false,
+            searchKeyword: '',
+        };
+
+        // DOM 元素
+        const elements = {
+            linksTableBody: document.getElementById('links-table-body'),
+            paginationNumbers: document.getElementById('pagination-numbers'),
+            prevPageBtn: document.getElementById('prev-page'),
+            nextPageBtn: document.getElementById('next-page'),
+            startItemEl: document.getElementById('start-item'),
+            endItemEl: document.getElementById('end-item'),
+            totalItemsEl: document.getElementById('total-items'),
+            loadingEl: document.getElementById('loading'),
+            emptyStateEl: document.getElementById('empty-state'),
+            searchInput: document.getElementById('search-input'),
+            refreshBtn: document.getElementById('refresh-btn'),
+        };
+
+        // 初始化页面
+        function init() {
+            // 检查登录状态
+            if (!SessionManager.isLoggedIn()) {
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            fetchLinks();
+            elements.searchInput.addEventListener('input', handleSearch);
+            elements.refreshBtn.addEventListener('click', fetchLinks);
+        }
+
+        // 获取短链接列表
+        function fetchLinks() {
+            state.isLoading = true;
+            showLoading();
+
+            const formData = {
+                page: state.currentPage,
+                page_size: state.pageSize,
+                search: state.searchKeyword
+            };
+
+            HttpClient.postWithSession('api/list_shortlinks.php', formData)
+               .then(data => {
+                    if (data.status === 'success') {
+                        state.linksData = data.links;
+                        state.totalPages = Math.ceil(data.total / state.pageSize);
+                        renderLinks();
+                        renderPagination();
+                    } else {
+                        showToast(data.message, 'error');
+                    }
+                })
+               .catch(error => {
+                    showToast('请求出错: ' + error.message, 'error');
+                })
+               .finally(() => {
+                    state.isLoading = false;
+                    hideLoading();
+                });
+        }
+
+        // 渲染短链接列表
+        function renderLinks() {
+            const startIndex = (state.currentPage - 1) * state.pageSize;
+            const endIndex = startIndex + state.pageSize;
+            const currentLinks = state.linksData.slice(startIndex, endIndex);
+
+            elements.linksTableBody.innerHTML = '';
+
+            if (currentLinks.length === 0) {
+                elements.emptyStateEl.classList.remove('hidden');
+            } else {
+                elements.emptyStateEl.classList.add('hidden');
+            }
+
+            currentLinks.forEach(link => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="py-4 px-6 text-sm text-gray-700">
+                        <a href="${link.short_url}" target="_blank">${link.short_url}</a>
+                    </td>
+                    <td class="py-4 px-6 text-sm text-gray-700">
+                        <a href="${link.long_url}" target="_blank">${link.long_url}</a>
+                    </td>
+                    <td class="py-4 px-6 text-sm text-gray-700">${link.created_at}</td>
+                    <td class="py-4 px-6 text-sm text-gray-700">${link.clicks}</td>
+                    <td class="py-4 px-6 text-sm text-gray-700">
+                        <button class="text-primary hover:underline" onclick="copyLink('${link.short_url}')">复制</button>
+                    </td>
+                `;
+                elements.linksTableBody.appendChild(row);
+            });
+
+            elements.startItemEl.textContent = startIndex + 1;
+            elements.endItemEl.textContent = Math.min(endIndex, state.linksData.length);
+            elements.totalItemsEl.textContent = state.linksData.length;
+        }
+
+        // 渲染分页
+        function renderPagination() {
+            elements.paginationNumbers.innerHTML = '';
+
+            for (let i = 1; i <= state.totalPages; i++) {
+                const pageNumber = document.createElement('button');
+                pageNumber.textContent = i;
+                pageNumber.classList.add('w-10', 'h-10', 'flex', 'items-center', 'justify-center', 'rounded-lg', 'border', 'border-gray-200', 'text-neutral-dark', 'hover:bg-gray-50', 'btn-hover');
+
+                if (i === state.currentPage) {
+                    pageNumber.classList.add('bg-primary', 'text-white');
+                }
+
+                pageNumber.addEventListener('click', () => {
+                    state.currentPage = i;
+                    renderLinks();
+                    renderPagination();
+                });
+
+                elements.paginationNumbers.appendChild(pageNumber);
+            }
+
+            elements.prevPageBtn.disabled = state.currentPage === 1;
+            elements.nextPageBtn.disabled = state.currentPage === state.totalPages;
+
+            elements.prevPageBtn.addEventListener('click', () => {
+                if (state.currentPage > 1) {
+                    state.currentPage--;
+                    renderLinks();
+                    renderPagination();
+                }
+            });
+
+            elements.nextPageBtn.addEventListener('click', () => {
+                if (state.currentPage < state.totalPages) {
+                    state.currentPage++;
+                    renderLinks();
+                    renderPagination();
+                }
+            });
+        }
+
+        // 处理搜索
+        function handleSearch() {
+            state.searchKeyword = elements.searchInput.value.toLowerCase();
+            state.currentPage = 1;
+            fetchLinks();
+        }
+
+        // 复制链接
+        function copyLink(link) {
+            navigator.clipboard.writeText(link)
+               .then(() => {
+                    showToast('链接已复制到剪贴板', 'success');
+                })
+               .catch(err => {
+                    showToast('复制失败，请手动复制', 'error');
+                    console.error('复制失败: ', err);
+                });
+        }
+
+        // 显示加载状态
+        function showLoading() {
+            elements.loadingEl.classList.remove('hidden');
+        }
+
+        // 隐藏加载状态
+        function hideLoading() {
+            elements.loadingEl.classList.add('hidden');
+        }
+
+        // 显示提示信息
+        function showToast(message, type) {
+            const actionToast = document.getElementById('action-toast');
+            const actionMessage = document.getElementById('action-message');
+
+            actionMessage.textContent = message;
+            actionToast.classList.remove('opacity-0');
+
+            if (type === 'success') {
+                actionToast.classList.add('bg-green-800');
+            } else {
+                actionToast.classList.add('bg-red-800');
+            }
+
+            setTimeout(() => {
+                actionToast.classList.add('opacity-0');
+            }, 3000);
+        }
+
+        // 初始化页面
+        init();
+    </script>
+</body>
+</html>    

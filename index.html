@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>创建短链接</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="session.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        neutral: '#F2F3F5',
+                        'neutral-dark': '#4E5969',
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary/50 focus:border-primary transition duration-200;
+            }
+            .btn-hover {
+                @apply hover:shadow-lg transform hover:-translate-y-0.5 transition duration-200;
+            }
+            .card-shadow {
+                box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.1);
+            }
+            .form-gradient {
+                background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            }
+            .bg-pattern {
+                background-image: radial-gradient(#165DFF10 1px, transparent 1px);
+                background-size: 20px 20px;
+            }
+            .read-only-input {
+                @apply bg-gray-50 cursor-not-allowed;
+            }
+            .nav-shadow {
+                box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.1);
+            }
+            .nav-item-hover {
+                @apply relative overflow-hidden;
+            }
+            .nav-item-hover::after {
+                content: '';
+                position: absolute;
+                width: 100%;
+                height: 2px;
+                bottom: 0;
+                left: 0;
+                background-color: theme('colors.primary');
+                transform: scaleX(0);
+                transform-origin: bottom right;
+                transition: transform 0.3s ease;
+            }
+            .nav-item-hover:hover::after {
+                transform: scaleX(1);
+                transform-origin: bottom left;
+            }
+        }
+    </style>
+</head>
+<body class="bg-neutral min-h-screen font-inter flex flex-col p-0 bg-pattern">
+    <!-- 顶部导航 -->
+    <header class="bg-white w-full nav-shadow z-50 transition-all duration-300">
+        <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-link text-primary text-xl"></i>
+                <h1 class="text-lg font-bold text-gray-800">LinkShrink</h1>
+            </div>
+
+            <!-- 桌面导航 -->
+            <nav class="hidden md:flex items-center space-x-8">
+                <a href="#" class="text-gray-700 hover:text-primary nav-item-hover transition-colors">首页</a>
+                <a href="#" id="login-nav" class="text-gray-700 hover:text-primary nav-item-hover transition-colors">登录</a>
+                <a href="#" class="text-gray-700 hover:text-primary nav-item-hover transition-colors">统计分析</a>
+                <a href="generate_icid.html" class="text-gray-700 hover:text-primary nav-item-hover transition-colors">生成邀请码</a>
+            </nav>
+
+            <!-- 移动端菜单按钮 -->
+            <button id="menu-toggle" class="md:hidden text-gray-700 focus:outline-none">
+                <i class="fa fa-bars text-xl"></i>
+            </button>
+        </div>
+
+        <!-- 移动端导航菜单 -->
+        <div id="mobile-menu" class="md:hidden hidden bg-white border-t border-gray-100">
+            <div class="container mx-auto px-4 py-3 flex flex-col space-y-3">
+                <a href="#" class="text-gray-700 hover:text-primary py-2 transition-colors">首页</a>
+                <a href="#" id="mobile-login-nav" class="text-gray-700 hover:text-primary py-2 transition-colors">登录</a>
+                <a href="#" class="text-gray-700 hover:text-primary py-2 transition-colors">统计分析</a>
+                <a href="generate_icid.html" class="text-gray-700 hover:text-primary py-2 transition-colors">获取邀请码</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="w-full max-w-md">
+            <div class="bg-white rounded-2xl card-shadow p-8 relative overflow-hidden form-gradient">
+                <!-- 装饰元素 -->
+                <div class="absolute -top-16 -right-16 w-32 h-32 bg-primary/10 rounded-full"></div>
+                <div class="absolute -bottom-20 -left-20 w-40 h-40 bg-secondary/10 rounded-full"></div>
+
+                <div class="relative">
+                    <div class="text-center mb-8">
+                        <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-gray-800 mb-2">
+                            <i class="fa fa-link mr-2"></i>创建短链接
+                        </h1>
+                        <p class="text-neutral-dark">将长网址转换为简洁易记的短链接</p>
+                    </div>
+
+                    <form id="shortlinkForm" class="space-y-5">
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-user"></i>
+                            </span>
+                            <input type="text" id="uid" name="uid" placeholder="用户 ID" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700 read-only-input" readonly>
+                        </div>
+
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-key"></i>
+                            </span>
+                            <input type="text" id="access_token" name="access_token" placeholder="访问令牌" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700 read-only-input" readonly>
+                        </div>
+
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-globe"></i>
+                            </span>
+                            <input type="text" id="long_url" name="long_url" placeholder="长 URL" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700" required>
+                        </div>
+
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-hashtag"></i>
+                            </span>
+                            <input type="text" id="short_code" name="short_code" placeholder="自定义短码（可选）" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700">
+                        </div>
+
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-neutral-dark">
+                                <i class="fa fa-calendar"></i>
+                            </span>
+                            <input type="text" id="expires_at" name="expires_at" placeholder="有效期（YYYY-MM-DD HH:MM:SS，可选）" 
+                                   class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 input-focus outline-none text-gray-700">
+                        </div>
+
+                        <button type="submit" 
+                                class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-4 rounded-lg btn-hover flex items-center justify-center">
+                            <i class="fa fa-magic mr-2"></i>创建短链接
+                        </button>
+                    </form>
+
+                    <div id="result" class="mt-6 transition-all duration-300 ease-in-out"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-white py-4 border-t border-gray-100">
+        <div class="container mx-auto px-4 text-center text-sm text-neutral-dark">
+            <p>© 2025 &#20992;&#23458;&#28304;&#30721;&#32593;. 保留所有权利。</p>
+        </div>
+    </footer>
+
+    <script>
+        // 移动端菜单切换
+        document.getElementById('menu-toggle').addEventListener('click', function() {
+            const mobileMenu = document.getElementById('mobile-menu');
+            mobileMenu.classList.toggle('hidden');
+        });
+
+        // 滚动时导航栏效果
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('header');
+            if (window.scrollY > 10) {
+                header.classList.add('py-2');
+                header.classList.add('shadow-md');
+            } else {
+                header.classList.remove('py-2');
+                header.classList.remove('shadow-md');
+            }
+        });
+
+        // 页面加载完成后自动填充会话信息
+        document.addEventListener('DOMContentLoaded', function() {
+            const session = SessionManager.getSession();
+            const uidInput = document.getElementById('uid');
+            const tokenInput = document.getElementById('access_token');
+            const loginNav = document.getElementById('login-nav');
+            const mobileLoginNav = document.getElementById('mobile-login-nav');
+
+            // 检查是否已登录
+            if (!session) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // 填充并锁定 UID 和 Access Token 输入框
+            uidInput.value = session.uid;
+            tokenInput.value = session.accessToken;
+
+            // 将导航改为退出
+            loginNav.textContent = '退出';
+            loginNav.href = '#';
+            loginNav.setAttribute('data-action', 'logout');
+            mobileLoginNav.textContent = '退出';
+            mobileLoginNav.href = '#';
+            mobileLoginNav.setAttribute('data-action', 'logout');
+
+            // 为退出按钮添加点击事件
+            loginNav.addEventListener('click', handleLogout);
+            mobileLoginNav.addEventListener('click', handleLogout);
+        });
+
+        // 处理退出登录逻辑
+        function handleLogout(e) {
+            e.preventDefault();
+            SessionManager.clearSession();
+            window.location.href = 'login.html';
+        }
+
+        // 处理创建短链接表单提交
+        document.getElementById('shortlinkForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const result = document.getElementById('result');
+            result.innerHTML = `
+                <div class="bg-blue-50 border border-blue-200 text-blue-700 p-4 rounded-lg flex items-center">
+                    <i class="fa fa-spinner fa-spin mr-3"></i>
+                    <span>正在创建短链接...</span>
+                </div>
+            `;
+
+            const longUrl = document.getElementById('long_url').value;
+            const shortCode = document.getElementById('short_code').value;
+            const expiresAt = document.getElementById('expires_at').value;
+
+            // 验证必填字段
+            if (!SessionManager.isLoggedIn()) {
+                showMessage('请先登录', 'error');
+                return;
+            }
+
+            const formData = {
+                long_url: longUrl,
+                short_code: shortCode,
+                expires_at: expiresAt
+            };
+
+            HttpClient.postWithSession('api/create_shortlink.php', formData)
+               .then(data => {
+                    if (data.status === 'success') {
+                        showMessage(`短链接创建成功: <a href="${data.short_url}" target="_blank">${data.short_url}</a>`, 'success');
+                    } else {
+                        showMessage(data.message, 'error');
+                    }
+                })
+               .catch(error => {
+                    showMessage('请求出错: ' + error.message, 'error');
+                });
+        });
+
+        function showMessage(message, type) {
+            const result = document.getElementById('result');
+            result.innerHTML = '';
+            const messageEl = document.createElement('div');
+            messageEl.classList.add('text-center', 'text-sm', 'mt-4');
+            messageEl.innerHTML = message;
+
+            if (type === 'success') {
+                messageEl.classList.add('text-green-500', 'bg-green-50', 'p-3', 'rounded-lg');
+            } else {
+                messageEl.classList.add('text-red-500', 'bg-red-50', 'p-3', 'rounded-lg');
+            }
+
+            result.appendChild(messageEl);
+
+            // 5秒后自动隐藏消息
+            setTimeout(() => {
+                result.innerHTML = '';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>    
